@@ -29,6 +29,13 @@ import LogsList from './pages/logs/LogsList';
 import TrashList from './pages/trash/TrashList';
 import Profile from './pages/users/Profile';
 import UsersList from './pages/users/UsersList';
+import SuppliersList from './pages/purchasing/SuppliersList';
+import PurchaseOrdersList from './pages/purchasing/PurchaseOrdersList';
+import PurchaseOrderForm from './pages/purchasing/PurchaseOrderForm';
+import PurchaseOrderView from './pages/purchasing/PurchaseOrderView';
+import PriceListsPage from './pages/pricing/PriceListsPage';
+import PriceListDetail from './pages/pricing/PriceListDetail';
+import ShelfTagsPage from './pages/tags/ShelfTagsPage';
 import PageTitle from './components/layout/PageTitle';
 
 export default function App() {
@@ -72,6 +79,63 @@ export default function App() {
                 <Route path="inventory/products/:id/edit" element={<ProductForm />} />
                 <Route path="inventory/transactions" element={<TransactionsList />} />
                 <Route path="inventory/categories" element={<CategoriesList />} />
+                <Route path="tags" element={<ShelfTagsPage />} />
+                <Route
+                    path="purchasing/suppliers"
+                    element={
+                        <AdminOnlyRoute>
+                            <SuppliersList />
+                        </AdminOnlyRoute>
+                    }
+                />
+                <Route
+                    path="purchasing/orders"
+                    element={
+                        <AdminOnlyRoute>
+                            <PurchaseOrdersList />
+                        </AdminOnlyRoute>
+                    }
+                />
+                <Route
+                    path="purchasing/orders/create"
+                    element={
+                        <AdminOnlyRoute>
+                            <PurchaseOrderForm />
+                        </AdminOnlyRoute>
+                    }
+                />
+                <Route
+                    path="purchasing/orders/:id"
+                    element={
+                        <AdminOnlyRoute>
+                            <PurchaseOrderView />
+                        </AdminOnlyRoute>
+                    }
+                />
+                <Route
+                    path="purchasing/orders/:id/edit"
+                    element={
+                        <AdminOnlyRoute>
+                            <PurchaseOrderForm />
+                        </AdminOnlyRoute>
+                    }
+                />
+                <Route
+                    path="pricing/lists"
+                    element={
+                        <AdminOnlyRoute>
+                            <PriceListsPage />
+                        </AdminOnlyRoute>
+                    }
+                />
+                <Route
+                    path="pricing/lists/:id"
+                    element={
+                        <AdminOnlyRoute>
+                            <PriceListDetail />
+                        </AdminOnlyRoute>
+                    }
+                />
                 <Route
                     path="payments"
                     element={

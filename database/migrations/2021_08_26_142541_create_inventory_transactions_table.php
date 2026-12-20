@@ -19,8 +19,10 @@ class CreateInventoryTransactionsTable extends Migration
             $table->integer('product_id');
             $table->decimal('selling_price',  9, 2)->nullable();
             $table->decimal('purchase_price',  9, 2)->nullable();
-            $table->integer('quantity');
+            $table->decimal('quantity', 12, 3);
             $table->integer('invoice_id')->nullable();
+            $table->unsignedBigInteger('purchase_order_id')->nullable();
+            $table->unsignedBigInteger('purchase_order_receipt_id')->nullable();
             $table->timestamps();
         });
     }

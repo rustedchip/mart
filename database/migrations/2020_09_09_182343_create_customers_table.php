@@ -25,6 +25,7 @@ class CreateCustomersTable extends Migration
             $table->string('zip')->nullable();
             $table->string('company')->nullable();
             $table->string('active');
+            $table->unsignedBigInteger('price_list_id')->nullable();
             $table->timestamps();
         });
     }

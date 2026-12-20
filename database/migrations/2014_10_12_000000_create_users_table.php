@@ -22,6 +22,7 @@ class CreateUsersTable extends Migration
             $table->string('role');
             $table->string('avatar')->nullable();
             $table->string('active');
+            $table->unsignedBigInteger('price_list_id')->nullable();
             $table->rememberToken();
             $table->timestamps();
         });

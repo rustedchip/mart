@@ -21,9 +21,10 @@ class CreateInvoiceItemsTable extends Migration
             $table->string('description');
             $table->longText('sub_description')->nullable();
             $table->float('unit_cost', 12, 2);
-            $table->integer('quantity');
+            $table->decimal('quantity', 12, 3);
             $table->float('total', 12, 2);
             $table->string('group');
+            $table->unsignedBigInteger('price_list_id')->nullable();
             $table->timestamps();
         });
     }

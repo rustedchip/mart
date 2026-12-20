@@ -1,10 +1,10 @@
 import React from 'react';
 
-export default function Field({ label, hint, error, children }) {
+export default function Field({ label, hint, error, children, htmlFor }) {
     return (
         <div>
             {label && (
-                <label className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
+                <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-medium text-slate-700">{label}</label>
             )}
             {children}
             {error ? (

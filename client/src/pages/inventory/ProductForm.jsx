@@ -24,6 +24,7 @@ const blank = {
     min_stock: '',
     max_stock: '',
     email_alert: 'no',
+    sale_unit: 'unit',
 };
 
 export default function ProductForm() {
@@ -70,6 +71,7 @@ export default function ProductForm() {
                     min_stock: p.min_stock != null ? String(p.min_stock) : '',
                     max_stock: p.max_stock != null ? String(p.max_stock) : '',
                     email_alert: p.email_alert || 'no',
+                    sale_unit: p.sale_unit || 'unit',
                 });
             })
             .catch((err) => setMessage(getApiError(err)))
@@ -192,6 +194,22 @@ export default function ProductForm() {
                             <FieldError error={errors.supplier} />
                         </div>
                         <div>
+                            <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="sale_unit">
+                                {t('inventory.sale_unit')}
+                            </label>
+                            <select
+                                id="sale_unit"
+                                value={form.sale_unit}
+                                onChange={setField('sale_unit')}
+                                disabled={isEdit}
+                                className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:opacity-60"
+                            >
+                                <option value="unit">{t('inventory.sale_unit_unit')}</option>
+                                <option value="weight">{t('inventory.sale_unit_weight')}</option>
+                            </select>
+                            <p className="mt-1 text-xs text-slate-400">{t(isEdit ? 'inventory.sale_unit_hint_locked' : 'inventory.sale_unit_hint')}</p>
+                        </div>
+                        <div>
                             <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="selling_price">
                                 {t('inventory.selling_price')} *
                             </label>
@@ -277,7 +295,8 @@ export default function ProductForm() {
                                     <Input
                                         id="quantity"
                                         type="number"
-                                        min="1"
+                                        min={form.sale_unit === 'weight' ? '0.001' : '1'}
+                                        step={form.sale_unit === 'weight' ? '0.001' : '1'}
                                         value={form.quantity}
                                         onChange={setField('quantity')}
                                         placeholder="e.g. 10"

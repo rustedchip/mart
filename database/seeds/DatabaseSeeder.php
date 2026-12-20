@@ -62,6 +62,15 @@ class DatabaseSeeder extends Seeder
             'updated_at' => date("Y-m-d H:i:s"),
         ]);
 
+        DB::table('price_lists')->insert([
+            'name' => 'Default',
+            'type' => 'default',
+            'is_default' => true,
+            'is_active' => true,
+            'created_at' => date("Y-m-d H:i:s"),
+            'updated_at' => date("Y-m-d H:i:s"),
+        ]);
+
         $this->call([
             BusinessProfileSeeder::class,
         ]);

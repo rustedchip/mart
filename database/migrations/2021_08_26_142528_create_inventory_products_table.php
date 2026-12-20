@@ -23,6 +23,9 @@ class CreateInventoryProductsTable extends Migration
             $table->integer('min_stock')->nullable();
             $table->integer('max_stock')->nullable();
             $table->string('email_alert')->nullable();
+            $table->unsignedBigInteger('supplier_id')->nullable();
+            $table->enum('sale_unit', ['unit', 'weight'])->default('unit');
+            $table->string('weight_unit', 10)->nullable();
 
             $table->timestamps();
         });

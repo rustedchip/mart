@@ -26,6 +26,7 @@ import Input from '../../components/ui/Input';
 import Badge from '../../components/ui/Badge';
 import Alert from '../../components/ui/Alert';
 import { useConfirm } from '../../components/ui/ConfirmAlert';
+import InvoicePriceListSelect from '../../components/pricing/InvoicePriceListSelect';
 import Pagination from '../../components/ui/Pagination';
 import CustomerPicker from '../../components/customers/CustomerPicker';
 import ProductPicker from '../../components/inventory/ProductPicker';
@@ -922,6 +923,9 @@ export default function InvoiceView() {
                         )}
                     </div>
                     <p className="mt-1 text-sm text-slate-500">{t('common.created_on', { date: formatDate(invoice.created_at) })}</p>
+                    <div className="mt-3">
+                        <InvoicePriceListSelect invoice={invoice} onChanged={() => load()} />
+                    </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" variant="secondary" onClick={() => handlePrint('print')}>

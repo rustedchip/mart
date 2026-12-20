@@ -14,6 +14,10 @@ import {
     ClipboardList,
     ScrollText,
     Trash2,
+    Truck,
+    ShoppingCart,
+    BadgeDollarSign,
+    Printer,
 } from 'lucide-react';
 
 export const NAV_SECTIONS = [
@@ -41,6 +45,23 @@ export const NAV_SECTIONS = [
             { label: 'nav.products', to: '/inventory/products', icon: Boxes },
             { label: 'nav.transactions', to: '/inventory/transactions', icon: ArrowLeftRight },
             { label: 'nav.categories', to: '/inventory/categories', icon: Tag },
+            { label: 'nav.shelf_tags', to: '/tags', icon: Printer },
+        ],
+    },
+    {
+        section: 'nav.purchasing',
+        adminOnly: true,
+        items: [
+            { label: 'nav.suppliers', to: '/purchasing/suppliers', icon: Truck },
+            { label: 'nav.purchase_orders', to: '/purchasing/orders', icon: ShoppingCart },
+            { label: 'nav.new_purchase_order', to: '/purchasing/orders/create', icon: ClipboardList },
+        ],
+    },
+    {
+        section: 'nav.pricing',
+        adminOnly: true,
+        items: [
+            { label: 'nav.price_lists', to: '/pricing/lists', icon: BadgeDollarSign },
         ],
     },
     {

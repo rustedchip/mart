@@ -44,8 +44,9 @@ export default function ProductPicker({ open, onClose, onSelect, quantityEnabled
 
     const confirmAdd = () => {
         const value = Number(quantity);
-        if (value < 1) {
-            setQuantity('1');
+        const isWeight = selected && selected.sale_unit === 'weight';
+        if (value <= 0 || (!isWeight && value < 1)) {
+            setQuantity(isWeight ? '0.001' : '1');
             return;
         }
         onSelect(selected, value);
@@ -147,8 +148,8 @@ export default function ProductPicker({ open, onClose, onSelect, quantityEnabled
                                         >
                                             <Input
                                                 type="number"
-                                                step="1"
-                                                min="1"
+                                                step={selected && selected.sale_unit === 'weight' ? '0.001' : '1'}
+                                                min={selected && selected.sale_unit === 'weight' ? '0.001' : '1'}
                                                 value={quantity}
                                                 onChange={(e) => setQuantity(e.target.value)}
                                                 onKeyDown={(e) => {

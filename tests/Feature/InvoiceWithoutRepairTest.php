@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\Customer;
 use App\Models\Invoice;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class InvoiceWithoutRepairTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function testRepairsRouteReturnsNotFound()
     {
         $user = User::first() ?? User::create([

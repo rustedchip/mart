@@ -33,6 +33,7 @@ class CreateInvoicesTable extends Migration
             $table->string('active');
             $table->integer('status')->nullable();
             $table->integer('user');
+            $table->unsignedBigInteger('price_list_id')->nullable();
             $table->timestamps();
 
         });

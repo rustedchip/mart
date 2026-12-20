@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\InventoryCategory;
 use App\Models\InventoryProduct;
 use App\Models\InventoryTransaction;
@@ -11,10 +12,14 @@ use App\Models\InvoiceItem;
 use App\Models\Log;
 use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\PriceList;
 use App\Models\Setting;
+use App\Services\PriceResolver;
+use App\Services\StockService;
 use App\Traits\ApiResponses;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 
 class InventoryController extends Controller
@@ -23,9 +28,7 @@ class InventoryController extends Controller
 
     protected function productStock(InventoryProduct $product)
     {
-        $purchases = InventoryTransaction::where('product_id', $product->id)->where('transaction', 'purchase')->sum('quantity');
-        $sells = InventoryTransaction::where('product_id', $product->id)->where('transaction', 'sell')->sum('quantity');
-        return (int)$purchases - (int)$sells;
+        return StockService::forProduct($product->id);
     }
 
     protected function recomputeInvoice(Invoice $invoice)
@@ -152,12 +155,20 @@ class InventoryController extends Controller
             'barcode' => 'nullable|unique:inventory_products,barcode',
             'purchase_price' => 'required|numeric|between:-99999.99,99999.99',
             'selling_price' => 'required|numeric|between:-99999.99,99999.99',
-            'quantity' => 'required|numeric|between:1,99999',
+            'quantity' => 'required|numeric|between:0.001,99999',
             'supplier' => 'nullable|min:2|max:50',
             'min_stock' => 'nullable|numeric|between:0,99999',
             'max_stock' => 'nullable|numeric|between:0,99999',
             'email_alert' => 'required|alpha|min:2|max:3',
+            'sale_unit' => 'sometimes|in:unit,weight',
         ]);
+
+        $saleUnit = $data['sale_unit'] ?? 'unit';
+        $probe = new InventoryProduct;
+        $probe->sale_unit = $saleUnit;
+        if ($error = $probe->quantityError((float) $data['quantity'])) {
+            return $this->error(Lang::get('repair-business.inventory_' . $error), 422);
+        }
 
         $inventory_product = new InventoryProduct;
         $inventory_product->name = $data['name'];
@@ -168,6 +179,8 @@ class InventoryController extends Controller
         $inventory_product->email_alert = $data['email_alert'];
         $inventory_product->supplier = $data['supplier'] ?? null;
         $inventory_product->selling_price = $data['selling_price'];
+        $inventory_product->sale_unit = $saleUnit;
+        $inventory_product->weight_unit = $saleUnit === 'weight' ? 'kg' : null;
         $inventory_product->save();
 
         $inventory_transaction = new InventoryTransaction;
@@ -233,7 +246,16 @@ class InventoryController extends Controller
             'email_alert' => 'required|alpha|min:2|max:3',
             'supplier' => 'nullable|min:2|max:50',
             'selling_price' => 'required|numeric|between:-99999.99,99999.99',
+            'sale_unit' => 'sometimes|in:unit,weight',
         ]);
+
+        if (isset($data['sale_unit']) && $data['sale_unit'] !== $inventory_product->sale_unit) {
+            if (InventoryTransaction::where('product_id', $inventory_product->id)->exists()) {
+                return $this->error(Lang::get('repair-business.inventory_unit-locked'), 422);
+            }
+            $inventory_product->sale_unit = $data['sale_unit'];
+            $inventory_product->weight_unit = $data['sale_unit'] === 'weight' ? 'kg' : null;
+        }
 
         $inventory_product->name = $data['name'];
         $inventory_product->category_id = $data['category'];
@@ -324,9 +346,14 @@ class InventoryController extends Controller
         $data = $request->validate([
             'purchase_price' => 'nullable|numeric|between:-99999.99,99999.99',
             'selling_price' => 'nullable|numeric|between:-99999.99,99999.99',
-            'quantity' => 'required|numeric|between:1,99999',
+            'quantity' => 'required|numeric|between:0.001,99999',
             'transaction' => 'required',
         ]);
+
+        $txnProduct = InventoryProduct::find($inventory_transaction->product_id);
+        if ($txnProduct && ($error = $txnProduct->quantityError((float) $data['quantity']))) {
+            return $this->error(Lang::get('repair-business.inventory_' . $error), 422);
+        }
 
         $inventory_transaction->transaction = $data['transaction'];
         $inventory_transaction->purchase_price = $data['purchase_price'] ?? null;
@@ -386,8 +413,12 @@ class InventoryController extends Controller
 
         $data = $request->validate([
             'purchase_price' => 'required|numeric|between:-99999.99,99999.99',
-            'quantity' => 'required|numeric|between:1,99999',
+            'quantity' => 'required|numeric|between:0.001,99999',
         ]);
+
+        if ($error = $product->quantityError((float) $data['quantity'])) {
+            return $this->error(Lang::get('repair-business.inventory_' . $error), 422);
+        }
 
         $inventory_transaction = new InventoryTransaction;
         $inventory_transaction->product_id = $id;
@@ -410,8 +441,6 @@ class InventoryController extends Controller
 
     public function sellOnInvoice(Request $request, $invoiceId, $productId)
     {
-        $quantity = $request->has('quantity') ? $request->quantity : 1;
-
         $product = InventoryProduct::find($productId);
         $invoice = Invoice::find($invoiceId);
 
@@ -419,39 +448,59 @@ class InventoryController extends Controller
             return $this->error(Lang::get('repair-business.error_not-found'), 404);
         }
 
-        if ($this->productStock($product) < $quantity) {
-            return $this->error(Lang::get('repair-business.error_product-is-out-of-stock'), 422);
+        $data = $request->validate([
+            'quantity' => ($product->isWeight() ? 'required' : 'nullable') . '|numeric|between:0.001,99999',
+        ]);
+        $quantity = (float) ($data['quantity'] ?? 1);
+
+        if ($error = $product->quantityError($quantity)) {
+            return $this->error(Lang::get('repair-business.inventory_' . $error), 422);
         }
 
-        $check_transaction = InventoryTransaction::where('product_id', $productId)->where('invoice_id', $invoiceId)->first();
-
-        if ($check_transaction) {
-            $inventory_transaction = $check_transaction;
-            $inventory_transaction->quantity = $inventory_transaction->quantity + $quantity;
-            $inventory_transaction->save();
-        } else {
-            $inventory_transaction = new InventoryTransaction;
-            $inventory_transaction->product_id = $productId;
-            $inventory_transaction->invoice_id = $invoiceId;
-            $inventory_transaction->transaction = 'sell';
-            $inventory_transaction->selling_price = $product->selling_price;
-            $inventory_transaction->quantity = $quantity;
-            $inventory_transaction->save();
+        if ($invoice->isPaid() && Auth::user()->role !== 'admin') {
+            return $this->error(Lang::get('repair-business.pricing_invoice-locked'), 403);
         }
 
-        $this->recomputeInvoice($invoice);
+        return DB::transaction(function () use ($product, $productId, $invoice, $invoiceId, $quantity) {
+            InventoryProduct::where('id', $product->id)->lockForUpdate()->first();
 
-        Notification::syncProductStock($product);
-        Notification::syncInvoiceBalance($invoice);
+            if ($this->productStock($product) < $quantity) {
+                return $this->error(Lang::get('repair-business.error_product-is-out-of-stock'), 422);
+            }
 
-        $log = new Log;
-        $log->table = 'inventory_transactions';
-        $log->data = 'Inventory Transaction has been Created';
-        $log->ref = $inventory_transaction->id;
-        $log->user = Auth::id();
-        $log->save();
+            $check_transaction = InventoryTransaction::where('product_id', $productId)->where('invoice_id', $invoiceId)->first();
+            $invoiceList = $invoice->price_list_id ? PriceList::find($invoice->price_list_id) : null;
+            $resolver = app(PriceResolver::class);
 
-        return $this->success($inventory_transaction, Lang::get('repair-business.error_transaction-has-been-created'), 201);
+            if ($check_transaction) {
+                $inventory_transaction = $check_transaction;
+                $inventory_transaction->quantity = $inventory_transaction->quantity + $quantity;
+                $inventory_transaction->selling_price = $resolver->priceFor($product, $invoiceList)['price'];
+                $inventory_transaction->save();
+            } else {
+                $inventory_transaction = new InventoryTransaction;
+                $inventory_transaction->product_id = $productId;
+                $inventory_transaction->invoice_id = $invoiceId;
+                $inventory_transaction->transaction = 'sell';
+                $inventory_transaction->selling_price = $resolver->priceFor($product, $invoiceList)['price'];
+                $inventory_transaction->quantity = $quantity;
+                $inventory_transaction->save();
+            }
+
+            $this->recomputeInvoice($invoice);
+
+            Notification::syncProductStock($product);
+            Notification::syncInvoiceBalance($invoice);
+
+            $log = new Log;
+            $log->table = 'inventory_transactions';
+            $log->data = 'Inventory Transaction has been Created';
+            $log->ref = $inventory_transaction->id;
+            $log->user = Auth::id();
+            $log->save();
+
+            return $this->success($inventory_transaction, Lang::get('repair-business.error_transaction-has-been-created'), 201);
+        });
     }
 
     public function cancelTransaction(Request $request, $task, $id, $transactionId)
@@ -462,7 +511,7 @@ class InventoryController extends Controller
             return $this->error(Lang::get('repair-business.error_not-found'), 404);
         }
 
-        $quantity = (int)$request->input('quantity');
+        $quantity = (float)$request->input('quantity');
         $deleted = false;
 
         if ($task === 'invoice' && $request->boolean('guard_payments') && !$request->boolean('confirm')) {
@@ -545,8 +594,8 @@ class InventoryController extends Controller
         }
 
         $product = InventoryProduct::find($transaction->product_id);
-        $current = (int)$transaction->quantity;
-        $quantity = (int)$data['quantity'];
+        $current = (float)$transaction->quantity;
+        $quantity = (float)$data['quantity'];
 
         if ($quantity !== $current) {
             if ($quantity > $current) {
@@ -605,6 +654,10 @@ class InventoryController extends Controller
 
         if (!$product) {
             return $this->error(Lang::get('repair-business.error_not-found'), 404);
+        }
+
+        if ($product->isWeight()) {
+            return $this->error(Lang::get('repair-business.inventory_weight-required'), 422);
         }
 
         if ($this->productStock($product) <= 0) {

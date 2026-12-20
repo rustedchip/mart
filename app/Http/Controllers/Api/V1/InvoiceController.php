@@ -12,12 +12,15 @@ use App\Models\InvoiceSetting;
 use App\Models\Log;
 use App\Models\Notification;
 use App\Models\Payment;
+use App\Models\PriceList;
 use App\Models\Setting;
+use App\Services\PriceResolver;
 use App\Traits\ApiResponses;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\Facades\Mail;
@@ -171,13 +174,16 @@ class InvoiceController extends Controller
         $invoice->balance = 0;
         $invoice->save();
 
+        $customer = null;
         if (!empty($data['customer'])) {
             $customer = Customer::find($data['customer']);
             if ($customer) {
                 $this->applyCustomer($invoice, $customer);
-                $invoice->save();
             }
         }
+
+        $invoice->price_list_id = app(PriceResolver::class)->listFor($customer)?->id;
+        $invoice->save();
 
         $this->recomputeInvoice($invoice);
 
@@ -386,12 +392,81 @@ class InvoiceController extends Controller
         $log->user = Auth::id();
         $log->save();
 
+        if ($this->lockedForUser($invoice)) {
+            return $this->error(Lang::get('repair-business.pricing_invoice-locked'), 403);
+        }
+
         $this->applyCustomer($invoice, $customer_data);
+
+        if (!$invoice->isPaid()) {
+            $resolver = app(PriceResolver::class);
+            $invoice->price_list_id = $resolver->listFor($customer_data)?->id;
+            $invoice->save();
+            $resolver->repriceInvoice($invoice);
+            $this->recomputeInvoice($invoice);
+        }
+
         $invoice->save();
 
         $invoice->load('status_data');
 
         return $this->success(['invoice' => $invoice], Lang::get('repair-business.error_invoice-has-been-updated'));
+    }
+
+    protected function lockedForUser(Invoice $invoice): bool
+    {
+        return $invoice->isPaid() && Auth::user()->role !== 'admin';
+    }
+
+    public function changePriceList(Request $request, $id)
+    {
+        $invoice = Invoice::find($id);
+
+        if (!$invoice) {
+            return $this->error(Lang::get('repair-business.error_not-found'), 404);
+        }
+
+        if ($this->lockedForUser($invoice)) {
+            return $this->error(Lang::get('repair-business.pricing_invoice-locked'), 403);
+        }
+
+        $data = $request->validate([
+            'price_list_id' => 'required|integer|exists:price_lists,id',
+            'confirm' => 'sometimes|boolean',
+        ]);
+
+        $list = PriceList::find($data['price_list_id']);
+        if (!$list->is_active) {
+            return $this->error(Lang::get('repair-business.pricing_list-inactive'), 422);
+        }
+
+        if ($invoice->isPaid() && !$request->boolean('confirm')) {
+            return $this->error(Lang::get('repair-business.pricing_paid-warning'), 409, null, [
+                'requires_confirmation' => true,
+            ]);
+        }
+
+        $oldList = $invoice->price_list_id;
+
+        DB::transaction(function () use ($invoice, $list, $oldList) {
+            $invoice->price_list_id = $list->id;
+            $invoice->save();
+
+            $resolver = app(PriceResolver::class);
+            $resolver->repriceInvoice($invoice);
+            $this->recomputeInvoice($invoice);
+
+            $log = new Log;
+            $log->table = 'invoices';
+            $log->data = 'Invoice price list changed [' . ($oldList ?? 'standard') . '][TO][' . $list->id . ']' . ($invoice->isPaid() ? ' [paid invoice]' : '');
+            $log->ref = $invoice->id;
+            $log->user = Auth::id();
+            $log->save();
+        });
+
+        $invoice->refresh()->load('status_data');
+
+        return $this->success(['invoice' => $invoice], Lang::get('repair-business.pricing_list-changed'));
     }
 
     public function print($id, $task)
@@ -502,6 +577,10 @@ class InvoiceController extends Controller
             return $this->error(Lang::get('repair-business.error_not-found'), 404);
         }
 
+        if ($this->lockedForUser($invoice)) {
+            return $this->error(Lang::get('repair-business.pricing_invoice-locked'), 403);
+        }
+
         $data = $request->validate([
             'name' => 'required|min:2|max:250',
             'description' => 'required|min:2|max:250',
@@ -543,6 +622,10 @@ class InvoiceController extends Controller
 
         if (!$invoice || !$item) {
             return $this->error(Lang::get('repair-business.error_not-found'), 404);
+        }
+
+        if ($this->lockedForUser($invoice)) {
+            return $this->error(Lang::get('repair-business.pricing_invoice-locked'), 403);
         }
 
         if ((int)$item->invoice !== (int)$invoice->id) {
@@ -602,6 +685,10 @@ class InvoiceController extends Controller
 
         if (!$invoice || !$item) {
             return $this->error(Lang::get('repair-business.error_not-found'), 404);
+        }
+
+        if ($this->lockedForUser($invoice)) {
+            return $this->error(Lang::get('repair-business.pricing_invoice-locked'), 403);
         }
 
         if ((int)$item->invoice !== (int)$invoice->id) {

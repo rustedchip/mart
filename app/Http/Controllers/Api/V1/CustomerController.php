@@ -28,6 +28,7 @@ class CustomerController extends Controller
             'state' => 'nullable|alpha|min:2|max:2',
             'zip' => 'nullable|numeric|digits_between:5,5',
             'company' => 'nullable|min:2|max:50',
+            'price_list_id' => 'sometimes|nullable|integer|exists:price_lists,id',
         ];
     }
 
@@ -66,6 +67,7 @@ class CustomerController extends Controller
         $customer->state = $data['state'] ?? null;
         $customer->zip = $data['zip'] ?? null;
         $customer->company = $data['company'] ?? null;
+        $customer->price_list_id = $data['price_list_id'] ?? null;
         $customer->active = 'yes';
         $customer->save();
 
@@ -118,6 +120,9 @@ class CustomerController extends Controller
         $customer->state = $data['state'] ?? null;
         $customer->zip = $data['zip'] ?? null;
         $customer->company = $data['company'] ?? null;
+        if (array_key_exists('price_list_id', $data)) {
+            $customer->price_list_id = $data['price_list_id'];
+        }
         $customer->save();
 
         $log = new Log;

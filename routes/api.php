@@ -12,8 +12,12 @@ use App\Http\Controllers\Api\V1\InvoiceController;
 use App\Http\Controllers\Api\V1\LogController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\PaymentController;
+use App\Http\Controllers\Api\V1\PriceListController;
+use App\Http\Controllers\Api\V1\PurchaseOrderController;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\SettingController;
+use App\Http\Controllers\Api\V1\SupplierController;
+use App\Http\Controllers\Api\V1\TagBatchController;
 use App\Http\Controllers\Api\V1\TrashController;
 use App\Http\Controllers\Api\V1\UserController;
 
@@ -108,6 +112,44 @@ Route::prefix('v1')->group(function () {
     Route::get('/reports/print', [ReportController::class, 'print'])->middleware(['auth:sanctum', 'api.locale']);
     Route::post('/reports/register', [ReportController::class, 'register'])->middleware(['auth:sanctum', 'api.locale']);
     Route::post('/reports/register/insert', [ReportController::class, 'registerInsert'])->middleware(['auth:sanctum', 'api.locale']);
+
+    Route::get('/suppliers', [SupplierController::class, 'index'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::post('/suppliers', [SupplierController::class, 'store'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/suppliers/{id}', [SupplierController::class, 'show'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/suppliers/{id}', [SupplierController::class, 'update'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/suppliers/{id}/toggle-active', [SupplierController::class, 'toggleActive'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+
+    Route::get('/purchase-orders', [PurchaseOrderController::class, 'index'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::post('/purchase-orders', [PurchaseOrderController::class, 'store'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/purchase-orders/{id}', [PurchaseOrderController::class, 'show'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/purchase-orders/{id}', [PurchaseOrderController::class, 'update'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::delete('/purchase-orders/{id}', [PurchaseOrderController::class, 'destroy'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/purchase-orders/{id}/send', [PurchaseOrderController::class, 'send'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/purchase-orders/{id}/cancel', [PurchaseOrderController::class, 'cancel'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+
+    Route::post('/purchase-orders/{id}/receive', [PurchaseOrderController::class, 'receive'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/purchase-orders/{id}/close', [PurchaseOrderController::class, 'close'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/purchase-orders/{id}/print', [PurchaseOrderController::class, 'print'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::post('/purchase-orders/{id}/email', [PurchaseOrderController::class, 'email'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/price-lists', [PriceListController::class, 'index'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::post('/price-lists', [PriceListController::class, 'store'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/price-lists/{id}', [PriceListController::class, 'show'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::put('/price-lists/{id}', [PriceListController::class, 'update'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::delete('/price-lists/{id}', [PriceListController::class, 'destroy'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::post('/price-lists/{id}/items', [PriceListController::class, 'upsertItem'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::delete('/price-list-items/{itemId}', [PriceListController::class, 'destroyItem'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/inventory/products/{id}/prices', [PriceListController::class, 'productPrices'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
+    Route::get('/pricing/resolve', [PriceListController::class, 'resolve'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::get('/pricing/options', [PriceListController::class, 'options'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::put('/invoices/{id}/price-list', [InvoiceController::class, 'changePriceList'])->middleware(['auth:sanctum', 'api.locale']);
+
+    Route::get('/tag-batches/current', [TagBatchController::class, 'current'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::get('/tag-batches/{id}', [TagBatchController::class, 'show'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::post('/tag-batches/{id}/scan', [TagBatchController::class, 'scan'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::post('/tag-batches/{id}/items', [TagBatchController::class, 'addProduct'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::put('/tag-batches/{id}/items/{itemId}', [TagBatchController::class, 'setCount'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::put('/tag-batches/{id}/clear', [TagBatchController::class, 'clear'])->middleware(['auth:sanctum', 'api.locale']);
+    Route::get('/tag-batches/{id}/print', [TagBatchController::class, 'print'])->middleware(['auth:sanctum', 'api.locale']);
 
     Route::get('/logs', [LogController::class, 'index'])->middleware(['auth:sanctum', 'api.admin', 'api.locale']);
 

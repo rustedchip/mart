@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Services\PriceResolver;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryProduct;
 use App\Models\InventoryTransaction;
@@ -20,9 +21,7 @@ class BarcodeController extends Controller
 
     protected function productStock($productId)
     {
-        $purchases = InventoryTransaction::where('product_id', $productId)->where('transaction', 'purchase')->sum('quantity');
-        $sells = InventoryTransaction::where('product_id', $productId)->where('transaction', 'sell')->sum('quantity');
-        return (int)$purchases - (int)$sells;
+        return \App\Services\StockService::forProduct($productId);
     }
 
     protected function recomputeInvoice(Invoice $invoice)
@@ -105,11 +104,12 @@ class BarcodeController extends Controller
             return $this->success(['response' => 'barcode-not-found', 'barcode' => $data['barcode']]);
         }
 
-        if ($this->productStock($product->id) <= 0) {
-            return $this->success([
-                'response' => 'product-out-stock',
-                'product' => ['id' => $product->id, 'name' => $product->name, 'barcode' => $product->barcode],
-            ]);
+        if ($invoice->isPaid() && Auth::user()->role !== 'admin') {
+            return $this->error(\Illuminate\Support\Facades\Lang::get('repair-business.pricing_invoice-locked'), 403);
+        }
+
+        if ($product->isWeight()) {
+            return $this->success(['response' => 'weight-required', 'product' => ['id' => $product->id, 'name' => $product->name]]);
         }
 
         $payments = Payment::where('invoice', $invoice->id)->where('active', 'yes');
@@ -124,14 +124,24 @@ class BarcodeController extends Controller
         }
 
         $inventory_transaction = DB::transaction(function () use ($product, $invoice) {
+            InventoryProduct::where('id', $product->id)->lockForUpdate()->first();
+
+            if ($this->productStock($product->id) <= 0) {
+                return null;
+            }
+
             $check_transaction = InventoryTransaction::where('product_id', $product->id)
                 ->where('invoice_id', $invoice->id)
                 ->where('transaction', 'sell')
                 ->lockForUpdate()
                 ->first();
 
+            $invoiceList = $invoice->price_list_id ? \App\Models\PriceList::find($invoice->price_list_id) : null;
+            $resolver = app(PriceResolver::class);
+
             if ($check_transaction) {
                 $check_transaction->quantity = $check_transaction->quantity + 1;
+                $check_transaction->selling_price = $resolver->priceFor($product, $invoiceList)['price'];
                 $check_transaction->save();
                 return $check_transaction;
             }
@@ -140,11 +150,18 @@ class BarcodeController extends Controller
             $created->product_id = $product->id;
             $created->invoice_id = $invoice->id;
             $created->transaction = 'sell';
-            $created->selling_price = $product->selling_price;
+            $created->selling_price = $resolver->priceFor($product, $invoiceList)['price'];
             $created->quantity = 1;
             $created->save();
             return $created;
         });
+
+        if ($inventory_transaction === null) {
+            return $this->success([
+                'response' => 'product-out-stock',
+                'product' => ['id' => $product->id, 'name' => $product->name, 'barcode' => $product->barcode],
+            ]);
+        }
 
         $this->recomputeInvoice($invoice);
 
@@ -161,7 +178,7 @@ class BarcodeController extends Controller
                 'id' => $product->id,
                 'name' => $product->name,
                 'barcode' => $product->barcode,
-                'selling_price' => $product->selling_price,
+                'selling_price' => $inventory_transaction->selling_price,
             ],
             'transaction_id' => $inventory_transaction->id,
             'quantity' => $inventory_transaction->quantity,

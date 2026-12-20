@@ -19,6 +19,7 @@ const EMPTY = {
     state: '',
     zip: '',
     company: '',
+    price_list_id: '',
 };
 
 export default function CustomerForm() {
@@ -33,14 +34,22 @@ export default function CustomerForm() {
     const [success, setSuccess] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [loading, setLoading] = useState(isEdit);
+    const [priceLists, setPriceLists] = useState([]);
+    const [pricingEnabled, setPricingEnabled] = useState(false);
 
     useEffect(() => {
+        api.get('/price-lists')
+            .then(({ data }) => {
+                setPriceLists(data.data);
+                setPricingEnabled(true);
+            })
+            .catch(() => {});
         if (!isEdit) return;
         api.get(`/customers/${id}`)
             .then(({ data }) => {
-                const { first_name, last_name, phone, email, address, city, state, zip, company } =
+                const { first_name, last_name, phone, email, address, city, state, zip, company, price_list_id } =
                     data.data.customer;
-                setForm({ first_name, last_name, phone, email, address, city, state, zip, company });
+                setForm({ first_name, last_name, phone, email, address, city, state, zip, company, price_list_id: price_list_id ? String(price_list_id) : '' });
             })
             .catch((err) => setError(getApiError(err, 'Could not load this customer.')))
             .finally(() => setLoading(false));
@@ -53,9 +62,13 @@ export default function CustomerForm() {
         setErrors({});
         setSubmitting(true);
         try {
+            const payload = { ...form, price_list_id: form.price_list_id ? Number(form.price_list_id) : null };
+            if (!pricingEnabled) {
+                delete payload.price_list_id;
+            }
             const { data } = isEdit
-                ? await api.put(`/customers/${id}`, form)
-                : await api.post('/customers', form);
+                ? await api.put(`/customers/${id}`, payload)
+                : await api.post('/customers', payload);
             if (isEdit) {
                 setSuccess(data.message);
             } else {
@@ -103,6 +116,25 @@ export default function CustomerForm() {
                 ) : (
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <CustomerFields value={form} onChange={setForm} errors={errors} />
+                        {pricingEnabled && (
+                        <div>
+                            <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="customer-price-list">
+                                {t('pricing.customer_list')}
+                            </label>
+                            <select
+                                id="customer-price-list"
+                                value={form.price_list_id}
+                                onChange={(e) => setForm((f) => ({ ...f, price_list_id: e.target.value }))}
+                                className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                            >
+                                <option value="">{t('pricing.standard_option')}</option>
+                                {priceLists.map((l) => (
+                                    <option key={l.id} value={l.id}>{l.name}{l.is_active ? '' : ` (${t('pricing.inactive')})`}</option>
+                                ))}
+                            </select>
+                            <p className="mt-1 text-xs text-slate-400">{t('pricing.customer_list_hint')}</p>
+                        </div>
+                        )}
                         <div className="flex justify-end gap-3 border-t border-slate-100 pt-5">
                             <Link to="/customers">
                                 <Button type="button" variant="secondary">

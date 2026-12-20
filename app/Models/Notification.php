@@ -31,9 +31,7 @@ class Notification extends Model
 
     public static function syncProductStock(InventoryProduct $product)
     {
-        $purchases = InventoryTransaction::where('product_id', $product->id)->where('transaction', 'purchase')->sum('quantity');
-        $sells = InventoryTransaction::where('product_id', $product->id)->where('transaction', 'sell')->sum('quantity');
-        $stock = (int)$purchases - (int)$sells;
+        $stock = \App\Services\StockService::forProduct($product->id);
 
         $limit = $product->min_stock !== null && $product->min_stock !== '' ? (float)$product->min_stock : 0;
 
