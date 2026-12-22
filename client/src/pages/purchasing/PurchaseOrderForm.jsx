@@ -32,7 +32,7 @@ export default function PurchaseOrderForm() {
     const [suppliers, setSuppliers] = useState([]);
     const [categories, setCategories] = useState([]);
     const [pickerOpen, setPickerOpen] = useState(false);
-    const [form, setForm] = useState({ supplier_id: '', currency: '', order_date: '', expected_date: '', notes: '' });
+    const [form, setForm] = useState({ supplier_id: '', order_date: '', expected_date: '', notes: '', currency: 'USD' });
     const [items, setItems] = useState([]);
     const [error, setError] = useState('');
     const [errors, setErrors] = useState({});
@@ -59,7 +59,7 @@ export default function PurchaseOrderForm() {
                 }
                 setForm({
                     supplier_id: String(po.supplier_id),
-                    currency: po.currency || '',
+                    currency: 'USD',
                     order_date: po.order_date || '',
                     expected_date: po.expected_date || '',
                     notes: po.notes || '',
@@ -123,7 +123,7 @@ export default function PurchaseOrderForm() {
 
     const buildPayload = () => ({
         supplier_id: Number(form.supplier_id),
-        currency: form.currency || null,
+        currency: 'USD',
         order_date: form.order_date || null,
         expected_date: form.expected_date || null,
         notes: form.notes || null,
@@ -208,9 +208,6 @@ export default function PurchaseOrderForm() {
                                     <option key={s.id} value={s.id}>{s.name}</option>
                                 ))}
                             </select>
-                        </Field>
-                        <Field label={t('purchasing.form.currency')} hint={t('purchasing.form.currency_hint')} error={errors.currency} htmlFor="po-currency">
-                            <Input id="po-currency" value={form.currency} onChange={setField('currency')} maxLength={3} placeholder="USD" invalid={!!errors.currency} />
                         </Field>
                         <Field label={t('purchasing.form.order_date')} error={errors.order_date} htmlFor="po-order_date">
                             <Input id="po-order_date" type="date" value={form.order_date} onChange={setField('order_date')} invalid={!!errors.order_date} />

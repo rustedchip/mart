@@ -133,7 +133,7 @@ class PurchaseOrderController extends Controller
                 'po_number' => 'TMP-' . uniqid(),
                 'supplier_id' => $data['supplier_id'],
                 'status' => PurchaseOrder::DRAFT,
-                'currency' => $data['currency'] ?? null,
+                'currency' => $data['currency'] ?? 'USD',
                 'order_date' => $data['order_date'] ?? now()->toDateString(),
                 'expected_date' => $data['expected_date'] ?? null,
                 'notes' => $data['notes'] ?? null,
@@ -205,7 +205,7 @@ class PurchaseOrderController extends Controller
         DB::transaction(function () use ($po, $data) {
             $po->update([
                 'supplier_id' => $data['supplier_id'],
-                'currency' => $data['currency'] ?? null,
+                'currency' => $data['currency'] ?? 'USD',
                 'order_date' => $data['order_date'] ?? $po->order_date,
                 'expected_date' => $data['expected_date'] ?? null,
                 'notes' => $data['notes'] ?? null,

@@ -388,7 +388,7 @@ return [
     'purchasing_print-title' => 'Orden de compra',
     'purchasing_print-supplier' => 'Proveedor',
     'purchasing_print-order-date' => 'Fecha de orden',
-    'purchasing_print-expected-date' => 'Entrega esperada',
+    'purchasing_print-expected-date' => 'Fecha de Entrega/Retiro',
     'purchasing_print-product' => 'Producto',
     'purchasing_print-barcode' => 'Código de barras',
     'purchasing_print-qty' => 'Cant.',

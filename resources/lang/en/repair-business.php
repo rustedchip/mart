@@ -391,7 +391,7 @@ return [
     'purchasing_print-title' => 'Purchase Order',
     'purchasing_print-supplier' => 'Supplier',
     'purchasing_print-order-date' => 'Order date',
-    'purchasing_print-expected-date' => 'Expected delivery',
+    'purchasing_print-expected-date' => 'Delivery/Pickup Date',
     'purchasing_print-product' => 'Product',
     'purchasing_print-barcode' => 'Barcode',
     'purchasing_print-qty' => 'Qty',
